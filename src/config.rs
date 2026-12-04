@@ -79,7 +79,7 @@ pub struct DisplayCfg {
     /// DRM connector of the Titan. Empty = EDID autodetection.
     #[serde(default)]
     pub connector: String,
-    /// Only `fullscreen` for now; `lease` arrives in phase 3.
+    /// Only `fullscreen` for now; `lease` is planned as an experimental option.
     #[serde(default = "default_mode")]
     pub mode: String,
     #[serde(default)]
@@ -186,7 +186,7 @@ impl Config {
     pub fn validate(&mut self) -> Result<()> {
         if !matches!(self.display.mode.as_str(), "fullscreen") {
             return Err(AppError::Config(format!(
-                "display.mode `{}` is not supported in this phase; use `fullscreen`",
+                "display.mode `{}` is not supported; use `fullscreen`",
                 self.display.mode
             )));
         }
@@ -198,7 +198,7 @@ impl Config {
         }
         if self.display.preset != "overview" {
             return Err(AppError::Config(format!(
-                "display.preset `{}` is not available; only `overview` in this phase",
+                "display.preset `{}` is not available; use `overview`",
                 self.display.preset
             )));
         }
@@ -362,7 +362,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_lease_mode_in_this_phase() {
+    fn rejects_lease_mode() {
         let mut cfg = valid_cfg();
         cfg.display.mode = "lease".into();
         assert!(cfg.validate().is_err());

@@ -9,7 +9,8 @@ Written in Rust with a [Slint](https://slint.dev) UI. Works on
 GNOME/Wayland (Mutter), using `gdctl` to enable the LCD as a logical monitor.
 
 > **Status:** phase 1 (dashboard + guided output setup). DRM lease mode,
-> extra presets and packaging are planned.
+> extra presets and packaging are planned. See the
+> [development plan](docs/DEVELOPMENT_PLAN.md) for the full roadmap.
 
 ## Requirements
 

@@ -1,4 +1,4 @@
-# titan-lcd configuration (phase 1).
+# titan-lcd configuration.
 #
 # Copy this file to ./config.toml or to ~/.config/titan-lcd/config.toml.
 # If none exists, defaults with automatic detection are used.
@@ -6,11 +6,11 @@
 [display]
 # DRM connector of the Titan. Empty = EDID autodetection (iCUE LINK).
 connector = "DP-3"
-# Only mode available in this phase. `lease` will arrive in phase 3.
+# Only mode currently supported. `lease` is planned as an experimental option.
 mode = "fullscreen"
 # Content rotation: 0, 90, 180 or 270.
 rotation = 0
-# Only `overview` in this phase.
+# Only `overview` is currently supported.
 preset = "overview"
 
 [clock]
