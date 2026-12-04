@@ -78,6 +78,19 @@ title = "CPU"
 - The dashboard does not control the pump, fans or RGB of the cooler; that
   goes through the iCUE LINK USB hub and is out of scope.
 
+## Development and releases
+
+Stable code will live on `main`; ongoing work will be integrated on `develop`
+through one feature branch and pull request per issue. The release automation
+being introduced in phase 2 will build and test Debian packages on GitHub
+Actions and create draft development prereleases. Public releases will be
+created after the phase PR into `main` and a `production` approval.
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the ticket workflow,
+[docs/DEVELOPMENT_PLAN.md](docs/DEVELOPMENT_PLAN.md) for the roadmap and
+[docs/RELEASE_PROCESS.md](docs/RELEASE_PROCESS.md) for versioning and release
+automation.
+
 ## License
 
 [MIT](LICENSE)

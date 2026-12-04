@@ -10,7 +10,8 @@ milestones so development can advance one useful increment at a time without
 destabilizing the working dashboard.
 
 The phase numbers are planning identifiers, not deadlines. A phase is complete
-only when its exit criteria are met.
+only when its exit criteria are met. Branching, development builds and public
+release automation are defined in [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 ## 1. Product goals
 
@@ -63,6 +64,10 @@ By `v1.0.0`, titan-lcd should provide:
    CLI help and user documentation when behavior changes.
 9. **Release only validated artifacts.** Every release passes automated checks
    and the hardware checks relevant to its changes.
+10. **Follow the branch workflow.** Ticket branches target `develop`; only a
+    completed phase is merged into `main`. Development and stable packages are
+    built by GitHub Actions as described in
+    [RELEASE_PROCESS.md](RELEASE_PROCESS.md).
 
 ### Suggested development session
 
@@ -79,7 +84,7 @@ A typical session should produce one reviewable increment:
 7. Record the validation results and leave a reviewable change.
 
 There is no requirement to finish a whole phase in one day. An incomplete item
-must leave `main` compiling and the existing dashboard functional.
+must leave `develop` compiling and the existing dashboard functional.
 
 ## 3. Target architecture
 
@@ -230,11 +235,13 @@ Configuration requirements:
 | 6 | `v0.5.0` | Desktop indicator | GNOME extension and StatusNotifierItem |
 | 7 | `v0.6.0` | Multi-desktop support | Shared backend API plus Hyprland/Omarchy and KDE backends |
 | 8 | `v0.7.0` | Runtime resilience | Hotplug, suspend, provider recovery and experimental lease |
-| 9 | `v0.8.0` → `v1.0.0` | Distribution | GitHub artifacts, APT, AUR and release validation |
+| 9 | `v0.8.0` → `v1.0.0` | Distribution | Expanded release artifacts and package validation; APT/AUR at v1.0.0 |
 
-A tag is created only after the corresponding exit gate passes. Release
-engineering is introduced in CI early, but user-facing packages are not
-published until phase 9.
+Every ticket merged into `develop` produces a draft development prerelease.
+When a phase passes its exit gate, the phase PR from `develop` into `main`
+produces a public `.deb` release after `production` approval. No local release
+build or manual version tag is required. See
+[RELEASE_PROCESS.md](RELEASE_PROCESS.md) for the complete workflow.
 
 ## 6. Detailed phases
 
@@ -253,8 +260,13 @@ preserving the current clock and sensor behavior.
    exactly three equal regions in both orientations.
 4. Migrate the digital clock and a single-sensor temperature card to the new
    engine. Make `overview` an alias for the default three-slot composition.
-5. Add GitHub Actions for formatting, clippy, tests and a release build on
-   supported Rust stable.
+5. Add GitHub Actions for formatting, clippy, tests and a release build with
+   the pinned Rust toolchain from [RELEASE_PROCESS.md](RELEASE_PROCESS.md),
+   with required PR checks on `develop` and `main`.
+6. Implement the branch-based release pipeline from
+   [RELEASE_PROCESS.md](RELEASE_PROCESS.md): draft development prereleases on
+   every merge into `develop` and a public `.deb` after the phase PR into
+   `main` and `production` approval.
 
 **Verification:** configuration/migration tests, deterministic layout tests,
 provider restart test and a physical LCD run using the default composition.
@@ -436,19 +448,21 @@ scenarios. Lease mode may remain experimental and is not a `v1.0.0` blocker.
 
 1. Add application icon, `.desktop` file, user-service/autostart templates,
    license/readme inclusion and install paths following distro conventions.
-2. Add tag-driven GitHub release automation producing a Linux x86_64 binary,
-   binary tarball, `.deb`, AppImage if maintainable, GNOME extension ZIP and
-   SHA-256 checksums.
+2. Extend the existing branch-based release automation with a binary tarball,
+   AppImage if maintainable and the GNOME extension ZIP, in addition to the
+   `.deb` and SHA-256 checksums already produced on every public release.
 3. Validate `.deb` installation, upgrade and removal on supported Ubuntu
-   releases. Publish an APT repository with signed metadata and documented
+   releases.
+4. At `v1.0.0`, publish an APT repository with signed metadata and documented
    release-key installation and rotation instructions.
-4. Publish an AUR package, initially `titan-lcd-bin` from a checksummed release
-   artifact; add a source-built `titan-lcd` package if it can be kept
-   reproducible.
-5. Test fresh install, upgrade, uninstall and autostart behavior on Ubuntu,
+5. At `v1.0.0`, publish an AUR package, initially `titan-lcd-bin` from a
+   checksummed release artifact; add a source-built `titan-lcd` package if it
+   can be kept reproducible.
+6. Test fresh install, upgrade, uninstall and autostart behavior on Ubuntu,
    Omarchy and an Arch KDE environment.
-6. Publish `v0.8.0` release candidates, resolve installation and upgrade
-   findings, then tag `v1.0.0` after the complete core-feature matrix passes.
+7. Publish `v0.8.0` release candidates, resolve installation and upgrade
+   findings, then publish `v1.0.0` after the complete core-feature matrix
+   passes.
 
 **Verification:** clean VM/container checks where GUI sessions permit, package
 linter output, checksum/signature verification and installation from the
@@ -471,7 +485,7 @@ the changed subsystem.
 | Autostart | XDG + systemd user | XDG or documented native integration | XDG + systemd user where present |
 | Indicator | Native extension + SNI fallback | SNI-capable bar | SNI |
 | Hotplug and suspend | Required before v1 | Required before v1 | Required before v1 |
-| Package installation | `.deb` + APT | AUR | AUR on Arch; `.deb` on KDE Ubuntu variants |
+| Package installation | `.deb`; APT at v1.0.0 | AUR at v1.0.0 | AUR at v1.0.0 on Arch; `.deb` on KDE Ubuntu variants |
 
 Record tested distro, compositor and GPU driver versions in each release's
 validation notes. Do not claim support for versions that have not been tested.
@@ -512,8 +526,8 @@ validation notes. Do not claim support for versions that have not been tested.
 | GNOME top-bar icon that opens settings | Phase 6, native extension |
 | Common desktop indicator | Phase 6, StatusNotifierItem |
 | Ubuntu, Omarchy and another DE | Phases 6–7: GNOME, Hyprland/Omarchy and KDE Plasma |
-| Installer in GitHub Releases | Phase 9 |
-| APT and AUR installation | Phase 9 |
+| Installer in GitHub Releases | Draft development builds from phase 2; public `.deb` on every stable phase release; expanded artifacts in phase 9 |
+| APT and AUR installation | `v1.0.0` in phase 9 |
 | Existing hotplug/suspend robustness goal | Phase 8 |
 | Existing DRM lease goal | Experimental in phase 8 |
 
@@ -529,18 +543,23 @@ A phase is complete when:
 - README, configuration examples and CLI/help text match actual behavior.
 - The full diff has been reviewed and important findings fixed.
 - `AGENTS.md` and this roadmap reflect the new state.
-- The maintainer approves the release milestone and its tag.
+- Every issue in the phase milestone is closed and the phase PR from `develop`
+  into `main` has been reviewed.
+- The maintainer approves the `production` environment, after which the stable
+  tag and public release are created automatically.
 
 ## 11. Next actions
 
 Start phase 2 with these focused tasks:
 
-1. Design `config_version = 1` and the three-slot TOML schema with migration
+1. Establish `develop` and its protections, implement CI and the branch-based
+   release pipeline (#5 and #42), and set the phase target version to `0.1.0`.
+2. Design `config_version = 1` and the three-slot TOML schema with migration
    tests for the current `metrics` configuration.
-2. Introduce widget IDs and event routing without changing the rendered
+3. Introduce widget IDs and event routing without changing the rendered
    dashboard yet.
-3. Implement the equal-three-slot Slint layout and migrate the digital clock.
-4. Migrate a single-sensor temperature widget and preserve `overview` as the
+4. Implement the equal-three-slot Slint layout and migrate the digital clock.
+5. Migrate a single-sensor temperature widget and preserve `overview` as the
    default composition.
-5. Add CI and validate the result on the physical Titan before tagging
-   `v0.1.0`.
+6. Validate the result on the physical Titan, close the milestone and open the
+   phase PR into `main`; production approval creates `v0.1.0` automatically.
