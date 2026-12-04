@@ -26,10 +26,12 @@ pub enum AppError {
         source: std::io::Error,
     },
 
-    #[error("failed to parse {path}: {source}")]
+    #[error("failed to parse {path}: {message}")]
     Toml {
         path: PathBuf,
-        source: Box<toml::de::Error>,
+        /// Sanitized parser message: never includes the source document, so
+        /// configuration values cannot leak through diagnostics.
+        message: String,
     },
 }
 

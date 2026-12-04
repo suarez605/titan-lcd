@@ -1,0 +1,23 @@
+# Legacy configuration fixture: clock plus two metrics.
+# Migrates to `v1-three-slots.toml`.
+
+[display]
+connector = "DP-3"
+mode = "fullscreen"
+rotation = 90
+preset = "overview"
+
+[clock]
+format = "12h"
+
+[[metrics]]
+id = "cpu"
+kind = "hwmon"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"
+
+[[metrics]]
+id = "gpu"
+kind = "nvidia"
+title = "GPU"

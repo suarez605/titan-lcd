@@ -1,4 +1,4 @@
-use std::collections::HashSet;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
@@ -6,8 +6,13 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppError, Result};
 use crate::providers::hwmon::{self, HwmonSelector};
 
+pub mod schema;
+
 pub const TITAN_MODE: &str = "720x1280@59.710";
 pub const TITAN_PRODUCT_HINT: &str = "iCUE LINK";
+
+/// Upper bound for configuration files; the dashboard never needs more.
+const MAX_CONFIG_BYTES: u64 = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
@@ -19,6 +24,7 @@ pub enum MetricKind {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct MetricCfg {
     /// Stable widget identifier, used in messages and the UI.
     pub id: String,
@@ -75,6 +81,7 @@ impl MetricCfg {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct DisplayCfg {
     /// DRM connector of the Titan. Empty = EDID autodetection.
     #[serde(default)]
@@ -108,6 +115,7 @@ impl Default for DisplayCfg {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct ClockCfg {
     /// `24h` or `12h`.
     #[serde(default = "default_clock_format")]
@@ -126,14 +134,30 @@ impl Default for ClockCfg {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+/// Runtime view of the configuration used by the dashboard.
+///
+/// The three-slot [`schema::Composition`] is the canonical configuration. This
+/// type keeps the single-clock, metric-list projection consumed by the legacy
+/// renderer until the widget engine lands (#2–#4).
+#[derive(Debug, Clone, PartialEq)]
 pub struct Config {
-    #[serde(default)]
     pub display: DisplayCfg,
-    #[serde(default)]
     pub clock: ClockCfg,
-    #[serde(default)]
     pub metrics: Vec<MetricCfg>,
+    /// Legacy configurations without `[[metrics]]` complete the metric list
+    /// through sensor auto-discovery. Explicitly empty slots never enable it.
+    pub auto_detect_metrics: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            display: DisplayCfg::default(),
+            clock: ClockCfg::default(),
+            metrics: Vec::new(),
+            auto_detect_metrics: true,
+        }
+    }
 }
 
 impl Config {
@@ -174,69 +198,53 @@ impl Config {
     }
 
     pub fn load_file(path: &Path) -> Result<Self> {
-        let text = std::fs::read_to_string(path).map_err(|e| crate::error::io_err(path, e))?;
-        let mut cfg: Config = toml::from_str(&text).map_err(|e| AppError::Toml {
-            path: path.to_path_buf(),
-            source: Box::new(e),
-        })?;
-        cfg.validate()?;
-        Ok(cfg)
+        let mut text = String::new();
+        std::fs::File::open(path)
+            .map_err(|e| crate::error::io_err(path, e))?
+            .take(MAX_CONFIG_BYTES + 1)
+            .read_to_string(&mut text)
+            .map_err(|e| crate::error::io_err(path, e))?;
+        if u64::try_from(text.len()).unwrap_or(u64::MAX) > MAX_CONFIG_BYTES {
+            return Err(AppError::Config(format!(
+                "configuration file {} exceeds the {} KiB size limit",
+                path.display(),
+                MAX_CONFIG_BYTES / 1024
+            )));
+        }
+        let composition = schema::parse(&text, path)?;
+        Ok(Self::from_composition(composition))
     }
 
-    pub fn validate(&mut self) -> Result<()> {
-        if !matches!(self.display.mode.as_str(), "fullscreen") {
-            return Err(AppError::Config(format!(
-                "display.mode `{}` is not supported; use `fullscreen`",
-                self.display.mode
-            )));
+    /// Projects a validated three-slot composition onto the legacy renderer
+    /// model: one clock and a flat metric list in slot order.
+    fn from_composition(composition: schema::Composition) -> Self {
+        let clock = composition
+            .widgets
+            .iter()
+            .find_map(|widget| match widget.kind {
+                schema::WidgetKind::DigitalClock => {
+                    Some(widget.options.clone().unwrap_or_default())
+                }
+                schema::WidgetKind::Empty | schema::WidgetKind::Temperature => None,
+            })
+            .unwrap_or_default();
+        let metrics = composition
+            .widgets
+            .iter()
+            .flat_map(|widget| widget.sensors.iter().cloned())
+            .collect();
+        Self {
+            display: composition.display,
+            clock,
+            metrics,
+            auto_detect_metrics: composition.auto_detect_metrics,
         }
-        if !matches!(self.display.rotation, 0 | 90 | 180 | 270) {
-            return Err(AppError::Config(format!(
-                "display.rotation must be 0, 90, 180 or 270 (got {})",
-                self.display.rotation
-            )));
-        }
-        if self.display.preset != "overview" {
-            return Err(AppError::Config(format!(
-                "display.preset `{}` is not available; use `overview`",
-                self.display.preset
-            )));
-        }
-        if self.clock.format != "24h" && self.clock.format != "12h" {
-            return Err(AppError::Config(format!(
-                "clock.format must be `24h` or `12h` (got `{}`)",
-                self.clock.format
-            )));
-        }
-
-        let mut seen = HashSet::new();
-        for metric in &self.metrics {
-            if metric.id.trim().is_empty() {
-                return Err(AppError::Config("metrics require a non-empty `id`".into()));
-            }
-            if !seen.insert(metric.id.clone()) {
-                return Err(AppError::Config(format!(
-                    "metric `{}` is duplicated",
-                    metric.id
-                )));
-            }
-            if metric.title.trim().is_empty() {
-                return Err(AppError::Config(format!(
-                    "metric `{}` requires a non-empty `title`",
-                    metric.id
-                )));
-            }
-            if metric.kind == MetricKind::Hwmon {
-                metric.hwmon_selector()?;
-            }
-        }
-        Ok(())
     }
 
-    /// Completes the metric list with automatic discovery when the user has
-    /// not defined any.
+    /// Completes the metric list with automatic discovery when the user has not
+    /// defined any and the configuration allows it.
     pub fn resolved_metrics(&mut self, hwmon_root: &Path) -> Vec<MetricCfg> {
-        if !self.metrics.is_empty() {
+        if !self.metrics.is_empty() || !self.auto_detect_metrics {
             return self.metrics.clone();
         }
         self.metrics = default_metrics(hwmon_root);
@@ -286,85 +294,80 @@ pub fn default_metrics(hwmon_root: &Path) -> Vec<MetricCfg> {
 mod tests {
     use super::*;
 
-    fn valid_cfg() -> Config {
-        Config {
-            display: DisplayCfg {
-                connector: "DP-3".into(),
-                mode: "fullscreen".into(),
-                rotation: 90,
-                preset: "overview".into(),
-            },
-            clock: ClockCfg {
-                format: "24h".into(),
-            },
-            metrics: vec![MetricCfg {
-                id: "cpu".into(),
-                kind: MetricKind::Hwmon,
-                title: "CPU".into(),
-                chip: Some("coretemp".into()),
-                label: Some("Package id 0".into()),
-                device: None,
-            }],
-        }
+    fn fixture_path(name: &str) -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/fixtures/config")
+            .join(name)
+    }
+
+    fn hwmon_root() -> PathBuf {
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/hwmon")
     }
 
     #[test]
-    fn parses_example_toml() {
-        let text = r#"
-            [display]
-            connector = "DP-3"
-            mode = "fullscreen"
-            rotation = 270
-            preset = "overview"
-
-            [clock]
-            format = "12h"
-
-            [[metrics]]
-            id = "cpu"
-            kind = "hwmon"
-            chip = "coretemp"
-            label = "Package id 0"
-            title = "CPU"
-
-            [[metrics]]
-            id = "gpu"
-            kind = "nvidia"
-            title = "RTX"
-        "#;
-        let mut cfg: Config = toml::from_str(text).unwrap();
-        cfg.validate().unwrap();
-        assert_eq!(cfg.display.rotation, 270);
-        assert_eq!(cfg.clock.format, "12h");
+    fn loads_shipped_example_configuration() {
+        let cfg =
+            Config::load_file(&Path::new(env!("CARGO_MANIFEST_DIR")).join("config.example.toml"))
+                .unwrap();
+        assert_eq!(cfg.clock.format, "24h");
         assert_eq!(cfg.metrics.len(), 2);
-        assert_eq!(cfg.metrics[1].kind, MetricKind::Nvidia);
+        assert!(!cfg.auto_detect_metrics);
     }
 
     #[test]
-    fn rejects_bad_rotation() {
-        let mut cfg = valid_cfg();
-        cfg.display.rotation = 45;
-        assert!(cfg.validate().is_err());
+    fn projects_legacy_fixture_onto_runtime_view() {
+        let cfg = Config::load_file(&fixture_path("legacy-metrics.toml")).unwrap();
+        assert_eq!(cfg.clock.format, "12h");
+        assert_eq!(cfg.display.rotation, 90);
+        let ids: Vec<&str> = cfg
+            .metrics
+            .iter()
+            .map(|metric| metric.id.as_str())
+            .collect();
+        assert_eq!(ids, vec!["cpu", "gpu"]);
     }
 
     #[test]
-    fn rejects_duplicate_ids() {
-        let mut cfg = valid_cfg();
-        cfg.metrics.push(cfg.metrics[0].clone());
-        assert!(cfg.validate().is_err());
+    fn legacy_config_without_metrics_discovers_sensors() {
+        let composition =
+            schema::parse("[clock]\nformat = \"24h\"\n", Path::new("test.toml")).unwrap();
+        let mut cfg = Config::from_composition(composition);
+        let metrics = cfg.resolved_metrics(&hwmon_root());
+        assert!(metrics.iter().any(|metric| metric.id == "cpu"));
     }
 
     #[test]
-    fn rejects_hwmon_without_label() {
-        let mut cfg = valid_cfg();
-        cfg.metrics[0].label = None;
-        assert!(cfg.validate().is_err());
+    fn explicit_empty_slots_do_not_discover_sensors() {
+        let composition = schema::parse(
+            r#"
+            config_version = 1
+
+            [[widgets]]
+            slot = 0
+            kind = "empty"
+
+            [[widgets]]
+            slot = 1
+            kind = "empty"
+
+            [[widgets]]
+            slot = 2
+            kind = "empty"
+            "#,
+            Path::new("test.toml"),
+        )
+        .unwrap();
+        let mut cfg = Config::from_composition(composition);
+        let metrics = cfg.resolved_metrics(&hwmon_root());
+        assert!(metrics.is_empty());
     }
 
     #[test]
-    fn rejects_lease_mode() {
-        let mut cfg = valid_cfg();
-        cfg.display.mode = "lease".into();
-        assert!(cfg.validate().is_err());
+    fn rejects_oversized_configuration_file() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/test-config-oversized.toml");
+        std::fs::write(&path, "x".repeat(MAX_CONFIG_BYTES as usize + 1)).unwrap();
+        let err = Config::load_file(&path).unwrap_err();
+        std::fs::remove_file(&path).unwrap();
+        assert!(err.to_string().contains("size limit"));
     }
 }

@@ -1,0 +1,27 @@
+# Schema version 1 with an explicit empty widget in slot 2.
+
+config_version = 1
+
+[display]
+connector = "DP-3"
+mode = "fullscreen"
+rotation = 0
+
+[[widgets]]
+slot = 0
+kind = "digital_clock"
+
+[[widgets]]
+slot = 1
+kind = "temperature"
+
+[[widgets.sensors]]
+id = "cpu"
+kind = "hwmon"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"
+
+[[widgets]]
+slot = 2
+kind = "empty"
