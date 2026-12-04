@@ -367,9 +367,4 @@ mod tests {
         cfg.display.mode = "lease".into();
         assert!(cfg.validate().is_err());
     }
-
-    #[test]
-    fn deliberate_ci_failure_temporary() {
-        assert_eq!(1, 2);
-    }
 }
