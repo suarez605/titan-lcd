@@ -58,7 +58,7 @@ Every merged pull request into `develop` produces a draft prerelease:
 |---|---|
 | Git tag and GitHub Release | `v0.1.0-dev.1` |
 | Debian package version | `0.1.0~dev.1-1` |
-| Asset | `titan-lcd_0.1.0~dev.1-1_amd64.deb` |
+| Asset | `titan-lcd_0.1.0-dev.1-1_amd64.deb` |
 | Visibility | Draft prerelease, maintainers only |
 
 The next development number is one greater than the highest existing
@@ -99,6 +99,17 @@ Debian version ordering is not SemVer ordering. In particular:
 
 Using `~dev` ensures that installing a development package does not prevent an
 upgrade to the final public package.
+
+GitHub release asset names cannot contain `~`, so the `.deb` **filename**
+replaces it with `-` while the Debian `Version` field keeps it:
+
+```text
+asset       titan-lcd_0.1.0-dev.1-1_amd64.deb
+Version     0.1.0~dev.1-1
+```
+
+`apt` reads the `Version` field, not the filename, so upgrade ordering is
+unaffected. `SHA256SUMS` references the filename exactly as published.
 
 ## 3. Automation by event
 

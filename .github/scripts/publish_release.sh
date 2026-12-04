@@ -5,6 +5,16 @@
 # verified and only missing assets are uploaded. Existing assets are never
 # overwritten, and existing tags are never moved.
 #
+# Notes
+#
+# * A draft release does not create its git tag on GitHub, so the tag is
+#   created explicitly before the release. That keeps the release bound to a
+#   real tag (instead of an `untagged-...` placeholder) and lets
+#   release_metadata.py recognise a rerun of the same commit offline.
+# * Release assets must be uploaded through the `gh release upload` command;
+#   the `api.github.com` endpoint used by `gh api` cannot reach the
+#   `uploads.github.com` asset endpoint.
+#
 # Required environment:
 #   GH_REPO   owner/name repository
 #   TAG       release tag (for example v0.1.0-dev.1)
@@ -22,39 +32,74 @@ set -euo pipefail
 : "${SHA:?SHA is required}"
 : "${FILES:?FILES is required}"
 
-release_id_for_tag() {
-  gh api --paginate "repos/${GH_REPO}/releases" \
-    --jq ".[] | select(.tag_name==\"${TAG}\") | .id" | head -1
+tag_exists() {
+  gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1
 }
 
-# Verify the tag, if it already exists, points at the commit being released.
-# A mismatch means the pipeline is trying to republish a different build
-# under a tag that is already taken; abort rather than move the tag.
-if gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" >/dev/null 2>&1; then
-  target="$(gh api "repos/${GH_REPO}/commits/${TAG}" --jq .sha)"
+# Resolve a tag to its commit. Lightweight tags point straight at a commit,
+# annotated tags point at a tag object that must be dereferenced.
+tag_commit() {
+  local type sha
+  type="$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" --jq '.object.type')"
+  sha="$(gh api "repos/${GH_REPO}/git/ref/tags/${TAG}" --jq '.object.sha')"
+  if [ "$type" = "tag" ]; then
+    sha="$(gh api "repos/${GH_REPO}/git/tags/${sha}" --jq '.object.sha')"
+  fi
+  printf '%s\n' "$sha"
+}
+
+release_exists() {
+  gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1
+}
+
+release_assets() {
+  gh release view "$TAG" --repo "$GH_REPO" --json assets --jq '.assets[].name'
+}
+
+find_release_with_retry() {
+  local attempt=0
+  while [ "$attempt" -lt 5 ]; do
+    if release_exists; then
+      return 0
+    fi
+    attempt=$((attempt + 1))
+    sleep 2
+  done
+  return 1
+}
+
+# 1. Verify an existing tag points at the commit being released. A mismatch
+#    means the pipeline is trying to republish a different build under a tag
+#    that is already taken; abort rather than move the tag.
+if tag_exists; then
+  target="$(tag_commit)"
   if [ "$target" != "$SHA" ]; then
     echo "::error::tag $TAG points at $target but this run built $SHA" >&2
     exit 1
   fi
+else
+  # 2. Create the tag explicitly so a draft release is bound to a real tag.
+  echo "creating tag $TAG at $SHA"
+  gh api -X POST "repos/${GH_REPO}/git/refs" \
+    -f "ref=refs/tags/${TAG}" -f "sha=${SHA}" >/dev/null
 fi
 
-existing="$(release_id_for_tag || true)"
-if [ -z "$existing" ]; then
-  args=(release create "$TAG" --target "$SHA" --title "titan-lcd $TAG" --generate-notes)
+# 3. Create the release if it does not exist yet.
+if ! find_release_with_retry; then
+  args=(release create "$TAG" --repo "$GH_REPO" --target "$SHA" --title "titan-lcd $TAG" --generate-notes)
   [ "${DRAFT:-0}" = 1 ] && args+=(--draft)
   [ "${PRERELEASE:-0}" = 1 ] && args+=(--prerelease)
   [ "${LATEST:-0}" = 1 ] && args+=(--latest)
   [ -n "${NOTES_START_TAG:-}" ] && args+=(--notes-start-tag "$NOTES_START_TAG")
   gh "${args[@]}"
-  existing="$(release_id_for_tag)"
+  if ! find_release_with_retry; then
+    echo "::error::release for $TAG not found after creation" >&2
+    exit 1
+  fi
 fi
 
-if [ -z "$existing" ]; then
-  echo "::error::release for $TAG not found after creation" >&2
-  exit 1
-fi
-
-existing_assets="$(gh api "repos/${GH_REPO}/releases/${existing}" --jq '.assets[].name')"
+# 4. Upload only the assets that are still missing.
+existing_assets="$(release_assets)"
 
 uploaded=0
 while IFS= read -r file; do
@@ -68,10 +113,9 @@ while IFS= read -r file; do
     echo "asset $name already present; skipping"
     continue
   fi
-  gh api "repos/${GH_REPO}/releases/${existing}/assets?name=${name}" \
-    -X POST -H "Content-Type: application/octet-stream" --input "$file" >/dev/null
+  gh release upload "$TAG" --repo "$GH_REPO" "$file"
   echo "uploaded $name"
   uploaded=$((uploaded + 1))
 done <<<"$FILES"
 
-echo "release $TAG ready (id $existing), $uploaded asset(s) uploaded"
+echo "release $TAG ready, $uploaded asset(s) uploaded"
