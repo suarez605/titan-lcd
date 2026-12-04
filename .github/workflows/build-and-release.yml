@@ -5,12 +5,18 @@ on:
     branches: [develop, main]
   push:
     branches: [develop, main]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Existing stable vX.Y.Z tag to build and recover"
+        required: true
+        type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: build-and-release-${{ github.event_name }}-${{ github.ref }}
+  group: build-and-release-${{ github.event_name }}-${{ github.ref }}-${{ inputs.tag || '' }}
   cancel-in-progress: false
 
 jobs:
@@ -60,3 +66,183 @@ jobs:
 
       - name: Release build
         run: cargo build --release --locked
+
+  package:
+    name: package
+    needs: quality
+    runs-on: ubuntu-24.04
+    outputs:
+      base_version: ${{ steps.meta.outputs.base_version }}
+      deb_version: ${{ steps.meta.outputs.deb_version }}
+      release_tag: ${{ steps.meta.outputs.release_tag }}
+      notes_start_tag: ${{ steps.meta.outputs.notes_start_tag }}
+      publish: ${{ steps.meta.outputs.publish }}
+      source_sha: ${{ steps.meta.outputs.source_sha }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+
+      - name: Compute release metadata
+        id: meta
+        run: |
+          set -euo pipefail
+          mode=check
+          case "${{ github.event_name }}" in
+            push)
+              case "${{ github.ref }}" in
+                refs/heads/develop) mode=development ;;
+                refs/heads/main) mode=production ;;
+              esac ;;
+            workflow_dispatch) mode=production ;;
+          esac
+          python3 .github/scripts/release_metadata.py \
+            --mode "$mode" \
+            --repo-root "$GITHUB_WORKSPACE" \
+            --recovery-tag "${{ inputs.tag || '' }}" >> "$GITHUB_OUTPUT"
+
+      - name: Test release metadata script
+        run: python3 -m unittest discover -s .github/scripts -p 'test_*.py' -v
+
+      - name: Lint packaging scripts
+        run: |
+          set -euo pipefail
+          bash -n packaging/build-deb.sh
+          bash -n .github/scripts/publish_release.sh
+          sudo apt-get install -y --no-install-recommends shellcheck
+          shellcheck packaging/build-deb.sh .github/scripts/publish_release.sh
+
+      - name: Build and inspect .deb
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/src" \
+            -w /src \
+            -e DEB_VERSION="${{ steps.meta.outputs.deb_version }}" \
+            rust:1.100.1-bookworm \
+            bash -euo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends \
+                pkg-config \
+                libfontconfig1-dev \
+                libfreetype-dev \
+                libexpat1-dev \
+                libpng-dev \
+                zlib1g-dev \
+                libx11-dev \
+                libxcb1-dev
+              ./packaging/build-deb.sh "$DEB_VERSION" dist
+            '
+
+      - name: Upload package artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: deb-package
+          path: dist/
+          retention-days: 14
+          if-no-files-found: error
+
+  smoke-test:
+    name: smoke-test
+    needs: package
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download package artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb-package
+          path: dist
+
+      - name: Verify checksums
+        run: (cd dist && sha256sum -c SHA256SUMS)
+
+      - name: Install and run in clean Ubuntu 24.04
+        run: |
+          set -euo pipefail
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/dist:/dist:ro" \
+            ubuntu:24.04 \
+            bash -euo pipefail -c '
+              apt-get update
+              apt-get install -y --no-install-recommends /dist/*.deb
+              titan-lcd --version
+              titan-lcd --help
+            '
+
+  publish-development:
+    name: publish-development
+    needs: [package, smoke-test]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    environment: development
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+
+      - name: Download package artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb-package
+          path: dist
+
+      - name: Publish draft prerelease
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.release_tag }}
+          SHA: ${{ needs.package.outputs.source_sha }}
+          NOTES_START_TAG: ${{ needs.package.outputs.notes_start_tag }}
+          DRAFT: "1"
+          PRERELEASE: "1"
+        run: |
+          set -euo pipefail
+          export FILES="$(printf '%s\n' dist/*.deb dist/SHA256SUMS)"
+          .github/scripts/publish_release.sh
+
+  publish-production:
+    name: publish-production
+    needs: [package, smoke-test]
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'push' && github.ref == 'refs/heads/main')
+    runs-on: ubuntu-24.04
+    environment: production
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 1
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.sha }}
+
+      - name: Download package artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: deb-package
+          path: dist
+
+      - name: Publish stable release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.package.outputs.release_tag }}
+          SHA: ${{ needs.package.outputs.source_sha }}
+          NOTES_START_TAG: ${{ needs.package.outputs.notes_start_tag }}
+          PUBLISH: ${{ needs.package.outputs.publish }}
+          LATEST: "1"
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH" != "true" ]; then
+            echo "No new stable release to publish for $TAG (conditions not met)."
+            exit 0
+          fi
+          export FILES="$(printf '%s\n' dist/*.deb dist/SHA256SUMS)"
+          .github/scripts/publish_release.sh

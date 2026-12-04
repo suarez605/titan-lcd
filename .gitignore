@@ -1,3 +1,5 @@
 /target
 config.toml
 /AGENTS.md
+__pycache__/
+*.pyc

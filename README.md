@@ -26,6 +26,26 @@ cargo build --release
 ./target/release/titan-lcd doctor
 ```
 
+## Installation
+
+Prebuilt Debian packages are published on
+[GitHub Releases](https://github.com/suarez605/titan-lcd/releases) for `amd64`
+(Debian 12 and Ubuntu 24.04 or later):
+
+```bash
+wget https://github.com/suarez605/titan-lcd/releases/download/<tag>/titan-lcd_<version>_amd64.deb
+wget https://github.com/suarez605/titan-lcd/releases/download/<tag>/SHA256SUMS
+
+sha256sum -c SHA256SUMS
+sudo apt install ./titan-lcd_<version>_amd64.deb
+
+titan-lcd doctor
+```
+
+Replace `<tag>` and `<version>` with the release you want, for example tag
+`v0.1.0` and version `0.1.0-1`. Builds tagged `vX.Y.Z-dev.N` are development
+prereleases; they are kept as draft releases and are not marked as Latest.
+
 ## Usage
 
 ```bash

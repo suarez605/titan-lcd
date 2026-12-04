@@ -1,9 +1,12 @@
 [package]
 name = "titan-lcd"
-version = "0.0.1"
+version = "0.1.0"
 edition = "2021"
 description = "Widget panel for the Corsair iCUE LINK Titan II RX LCD screen on Linux"
 license = "MIT"
+authors = ["Alvaro Suarez <alvaro.suarez2212@gmail.com>"]
+repository = "https://github.com/suarez605/titan-lcd"
+readme = "README.md"
 
 [dependencies]
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }

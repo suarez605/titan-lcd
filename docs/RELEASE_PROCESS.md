@@ -111,6 +111,12 @@ upgrade to the final public package.
 | `production` approval | Create stable tag and upload tested assets | Public `vX.Y.Z` release |
 | Manual `workflow_dispatch` with an existing **stable** tag | Build that exact tag and, after approval, publish it if absent | Recovery/bootstrap only |
 
+`workflow_dispatch` is only offered by GitHub once the workflow file exists on
+the default branch, `main`. Before the first stable release of a phase the
+recovery path is therefore unavailable; recover a stuck development build by
+fixing it through a new PR into `develop`, and recover a public release with
+`gh release create` manually after verifying its tag target.
+
 The same package is smoke-tested before publication. A release job downloads
 the artifact produced by the packaging job rather than rebuilding an unrelated
 binary.
@@ -160,7 +166,8 @@ binary.
 Apply to both `main` and `develop`:
 
 - Require a pull request before merging.
-- Require the quality, package and smoke-test checks to pass.
+- Require the quality, package and smoke-test checks to pass. These are the
+  job names emitted by `.github/workflows/build-and-release.yml`.
 - Block force pushes and branch deletion.
 - Do not require a specific number of approvals while the project has a single
   active maintainer, but still require the PR and checks.
@@ -184,6 +191,10 @@ Automatically delete head branches after feature/fix pull requests are merged.
 ## 5. Release notes and issue tracking
 
 - Feature/fix pull requests use `Closes #<issue>` when they complete an issue.
+  GitHub only auto-closes those references when the commit reaches the default
+  branch (`main`), so issues are closed manually as soon as their PR is merged
+  into `develop`. The `Closes` reference still links the work and closes it
+  again harmlessly at the phase merge.
 - For `vX.Y.Z-dev.1`, development release notes start at the previous public
   tag. For later development tags in the same phase, they start at the previous
   `vX.Y.Z-dev.N` tag, so pull requests from earlier phases are not repeated.
