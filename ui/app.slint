@@ -1,0 +1,92 @@
+export struct MetricModel {
+    title: string,
+    value: string,
+    detail: string,
+}
+
+export component AppWindow inherits Window {
+    width: 720px;
+    height: 1280px;
+    background: #0b0f17;
+    default-font-family: "Ubuntu";
+
+    in property <string> clock-text: "--:--";
+    in property <string> date-text: "";
+    in property <string> status-text: "";
+    in property <int> rotation: 0;
+    in property <bool> landscape: false;
+    in property <[MetricModel]> metrics;
+
+    content := Rectangle {
+        width: root.landscape ? 1280px : 720px;
+        height: root.landscape ? 720px : 1280px;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: #0b0f17;
+        transform-rotation: root.rotation * 1deg;
+
+        VerticalLayout {
+            padding: root.landscape ? 20px : 36px;
+            spacing: root.landscape ? 10px : 18px;
+
+            Text {
+                text: root.clock-text;
+                color: #f2f5fa;
+                font-size: root.landscape ? 96px : 150px;
+                font-weight: 600;
+                horizontal-alignment: center;
+            }
+
+            Text {
+                text: root.date-text;
+                color: #93a0b4;
+                font-size: root.landscape ? 22px : 30px;
+                horizontal-alignment: center;
+            }
+
+            for m in root.metrics: Rectangle {
+                vertical-stretch: 1;
+                background: #131b2b;
+                border-radius: 18px;
+
+                HorizontalLayout {
+                    padding: root.landscape ? 14px : 22px;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        spacing: 6px;
+
+                        Text {
+                            text: m.title;
+                            color: #7f8ea6;
+                            font-size: root.landscape ? 16px : 22px;
+                        }
+
+                        if m.detail != "": Text {
+                            text: m.detail;
+                            color: #5c6a80;
+                            font-size: root.landscape ? 13px : 18px;
+                        }
+                    }
+
+                    Text {
+                        text: m.value;
+                        color: #6db3ff;
+                        font-size: root.landscape ? 34px : 48px;
+                        font-weight: 600;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+
+            if root.status-text != "": Text {
+                text: root.status-text;
+                color: #d2a13a;
+                font-size: 16px;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

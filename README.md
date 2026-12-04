@@ -1,0 +1,82 @@
+# titan-lcd
+
+Widget panel for the **Corsair iCUE LINK Titan II RX LCD** (5", 720x1280,
+DisplayPort) on Linux. Shows a clock, date and live sensor readings
+(CPU/GPU/NVMe temperature, system load) fullscreen on the small LCD screen
+while leaving the rest of your desktop untouched.
+
+Written in Rust with a [Slint](https://slint.dev) UI. Works on
+GNOME/Wayland (Mutter), using `gdctl` to enable the LCD as a logical monitor.
+
+> **Status:** phase 1 (dashboard + guided output setup). DRM lease mode,
+> extra presets and packaging are planned.
+
+## Requirements
+
+- Linux with a GNOME/Mutter Wayland session (`gdctl` available).
+- The Titan LCD connected over DisplayPort.
+- Rust 1.95+ to build.
+- Optional: an NVIDIA GPU driver (`nvidia-smi`/NVML) for GPU metrics.
+
+## Build
+
+```bash
+cargo build --release
+./target/release/titan-lcd doctor
+```
+
+## Usage
+
+```bash
+titan-lcd doctor                          # check the environment
+titan-lcd outputs                         # list DRM outputs
+titan-lcd sensors                         # list hwmon + NVIDIA + /proc readings
+titan-lcd output setup --connector DP-3   # verify the setup command (no changes)
+titan-lcd output setup --connector DP-3 --apply   # enable the LCD as a monitor
+titan-lcd run --config config.example.toml        # start the dashboard
+```
+
+`output setup` prints the exact `gdctl set` command it would run. Without
+`--apply` it only verifies the configuration; with `--apply` it enables the
+Titan as a logical monitor (placed to the right of your current desktop) and
+keeps every other monitor untouched.
+
+## Configuration
+
+Copy `config.example.toml` to `./config.toml` or
+`~/.config/titan-lcd/config.toml`. If no file is found, defaults with
+automatic detection are used (coretemp CPU package, NVIDIA GPU, up to two
+NVMe drives).
+
+```toml
+[display]
+connector = "DP-3"       # empty = EDID autodetection
+mode = "fullscreen"      # "lease" arrives in a later phase
+rotation = 0             # 0 | 90 | 180 | 270
+preset = "overview"
+
+[clock]
+format = "24h"           # "24h" | "12h"
+
+[[metrics]]
+id = "cpu"               # unique, non-empty
+kind = "hwmon"           # "hwmon" | "nvidia"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"
+# device = "02:00.0"     # optional PCI hint to disambiguate
+```
+
+## Notes
+
+- The window opens fullscreen on the Titan output only. If the compositor
+  does not expose that output, startup aborts instead of covering your main
+  monitor.
+- Sensor discovery reads `/sys/class/hwmon`; GPU metrics use NVML with an
+  `nvidia-smi` fallback.
+- The dashboard does not control the pump, fans or RGB of the cooler; that
+  goes through the iCUE LINK USB hub and is out of scope.
+
+## License
+
+[MIT](LICENSE)

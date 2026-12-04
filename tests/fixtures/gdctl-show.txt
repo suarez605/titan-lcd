@@ -1,0 +1,75 @@
+Monitors:
+├──Monitor DP-1 (LG Electronics 27")
+│  ├──Vendor: GSM
+│  ├──Product: LG Ultra HD
+│  ├──Serial: 0x0002bff8
+│  ├──Modes (2)
+│  │   ├──3840x2160@59.997
+│  │   │   ├──Dimension: 3840x2160
+│  │   │   ├──Refresh rate: 59.997
+│  │   │   ├──Preferred scale: 1.5
+│  │   │   ├──Supported scales: [1.0, 1.5]
+│  │   │   └──Properties: (2)
+│  │   │       ├──is-current ⇒  yes
+│  │   │       └──is-preferred ⇒  yes
+│  │   └──1920x1080@60.000
+│  │       ├──Dimension: 1920x1080
+│  │       ├──Refresh rate: 60.000
+│  │       └──Properties: (0)
+│  ├──Preferences
+│  │   └──Backlight: None
+│  └──Properties: (2)
+│      ├──is-builtin ⇒  no
+│      └──display-name ⇒  LG Electronics 27"
+├──Monitor DP-2 (ASUSTek COMPUTER INC 27")
+│  ├──Vendor: AUS
+│  ├──Product: XG27UCS
+│  ├──Serial: SCLMTF127946
+│  ├──Modes (2)
+│  │   ├──3840x2160@59.997
+│  │   │   ├──Dimension: 3840x2160
+│  │   │   ├──Refresh rate: 59.997
+│  │   │   ├──Preferred scale: 1.5
+│  │   │   └──Properties: (2)
+│  │   │       ├──is-current ⇒  yes
+│  │   │       └──is-preferred ⇒  yes
+│  │   └──1920x1080@60.000
+│  │       ├──Dimension: 1920x1080
+│  │       └──Properties: (0)
+│  └──Properties: (1)
+│      └──is-builtin ⇒  no
+└──Monitor DP-3 (XMD 40")
+   ├──Vendor: XMD
+   ├──Product: iCUE LINK 5''
+   ├──Serial: 0x00000001
+   ├──Modes (1)
+   │   └──720x1280@59.710
+   │       ├──Dimension: 720x1280
+   │       ├──Refresh rate: 59.710
+   │       ├──Preferred scale: 1.0
+   │       └──Properties: (1)
+   │           └──is-preferred ⇒  yes
+   └──Properties: (1)
+       └──is-builtin ⇒  no
+
+Logical monitors:
+├──Logical monitor #1
+│  ├──Position: (0, 0)
+│  ├──Scale: 1.5
+│  ├──Transform: normal
+│  ├──Primary: no
+│  ├──Monitors: (1)
+│  │   └──DP-1 (LG Electronics 27")
+│  └──Properties: (0)
+└──Logical monitor #2
+   ├──Position: (2560, 0)
+   ├──Scale: 1.5
+   ├──Transform: normal
+   ├──Primary: yes
+   ├──Monitors: (1)
+   │   └──DP-2 (ASUSTek COMPUTER INC 27")
+   └──Properties: (0)
+
+Properties: (2)
+├──layout-mode ⇒  logical
+└──supports-changing-layout-mode ⇒  yes

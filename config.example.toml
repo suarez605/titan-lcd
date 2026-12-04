@@ -1,0 +1,49 @@
+# titan-lcd configuration (phase 1).
+#
+# Copy this file to ./config.toml or to ~/.config/titan-lcd/config.toml.
+# If none exists, defaults with automatic detection are used.
+
+[display]
+# DRM connector of the Titan. Empty = EDID autodetection (iCUE LINK).
+connector = "DP-3"
+# Only mode available in this phase. `lease` will arrive in phase 3.
+mode = "fullscreen"
+# Content rotation: 0, 90, 180 or 270.
+rotation = 0
+# Only `overview` in this phase.
+preset = "overview"
+
+[clock]
+# `24h` or `12h`.
+format = "24h"
+
+# CPU card (hwmon sensor).
+[[metrics]]
+id = "cpu"
+kind = "hwmon"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"
+
+# NVIDIA GPU card (NVML, with nvidia-smi fallback).
+[[metrics]]
+id = "gpu"
+kind = "nvidia"
+title = "GPU"
+
+# NVMe card. Use `device` to tell apart drives with the same chip.
+[[metrics]]
+id = "nvme1"
+kind = "hwmon"
+chip = "nvme"
+device = "02:00.0"
+label = "Composite"
+title = "NVMe 1"
+
+[[metrics]]
+id = "nvme2"
+kind = "hwmon"
+chip = "nvme"
+device = "04:00.0"
+label = "Composite"
+title = "NVMe 2"

@@ -1,0 +1,29 @@
+[package]
+name = "titan-lcd"
+version = "0.0.1"
+edition = "2021"
+description = "Widget panel for the Corsair iCUE LINK Titan II RX LCD screen on Linux"
+license = "MIT"
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+clap = { version = "4", features = ["derive"] }
+nvml-wrapper = "0.10"
+serde = { version = "1", features = ["derive"] }
+slint = { version = "~1.19", default-features = false, features = [
+    "std",
+    "compat-1-2",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "unstable-winit-030",
+] }
+thiserror = "2"
+toml = "0.9"
+
+[build-dependencies]
+slint-build = "~1.19"
+
+[profile.release]
+lto = "thin"
+strip = "symbols"
