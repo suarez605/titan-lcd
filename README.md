@@ -75,24 +75,57 @@ Copy `config.example.toml` to `./config.toml` or
 automatic detection are used (coretemp CPU package, NVIDIA GPU, up to two
 NVMe drives).
 
+Schema version 1 divides the dashboard into three slots (`0`, `1` and `2`).
+Each slot holds exactly one `digital_clock`, `temperature` or `empty` widget.
+
 ```toml
+config_version = 1
+
 [display]
 connector = "DP-3"       # empty = EDID autodetection
 mode = "fullscreen"      # "lease" arrives in a later phase
 rotation = 0             # 0 | 90 | 180 | 270
 preset = "overview"
 
-[clock]
-format = "24h"           # "24h" | "12h"
+[[widgets]]
+slot = 0
+kind = "digital_clock"
+options = { format = "24h" }   # "24h" | "12h"
 
-[[metrics]]
+[[widgets]]
+slot = 1
+kind = "temperature"
+
+[[widgets.sensors]]
 id = "cpu"               # unique, non-empty
 kind = "hwmon"           # "hwmon" | "nvidia"
 chip = "coretemp"
 label = "Package id 0"
 title = "CPU"
 # device = "02:00.0"     # optional PCI hint to disambiguate
+
+[[widgets]]
+slot = 2
+kind = "empty"           # explicit blank slot
 ```
+
+Configuration rules:
+
+- `config_version` must be `1`; unknown schema versions fail with a clear
+  error.
+- Exactly the slots `0`, `1` and `2` must appear once each. A blank slot is
+  declared explicitly with `kind = "empty"`.
+- `temperature` carries exactly one sensor, `digital_clock` carries only
+  `options`, and `empty` carries neither.
+- Unknown or misspelled fields are rejected with an error instead of being
+  silently ignored.
+- Legacy files without `config_version` using `[clock]` and `[[metrics]]` are
+  still accepted and migrated to the clock plus at most two sensors in
+  declaration order. A legacy file with more than two metrics is rejected with
+  an explanation instead of silently dropping sensors.
+- While the widget engine is being introduced, the renderer keeps the current
+  overview layout (single clock plus sensor cards) regardless of slot order,
+  and a composition without a clock shows the default 24h clock.
 
 ## Notes
 

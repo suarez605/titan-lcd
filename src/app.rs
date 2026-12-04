@@ -48,7 +48,12 @@ pub fn run(cfg: &Config, titan: &DrmConnector) -> Result<()> {
     ui.set_landscape(cfg.display.rotation == 90 || cfg.display.rotation == 270);
     ui.set_clock_text("--:--:--".into());
     ui.set_date_text(String::new().into());
-    ui.set_status_text("syncing sensors…".into());
+    // Without configured sensors there is nothing to synchronize.
+    if cfg.metrics.is_empty() {
+        ui.set_status_text(String::new().into());
+    } else {
+        ui.set_status_text("syncing sensors…".into());
+    }
 
     let metrics_model = Rc::new(VecModel::<MetricModel>::default());
     for metric in &cfg.metrics {

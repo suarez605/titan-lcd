@@ -2,6 +2,13 @@
 #
 # Copy this file to ./config.toml or to ~/.config/titan-lcd/config.toml.
 # If none exists, defaults with automatic detection are used.
+#
+# Schema version 1 defines exactly three slots (0, 1 and 2); each slot holds
+# one `digital_clock`, `temperature` or `empty` widget. A legacy file without
+# `config_version` using [clock] and [[metrics]] is still accepted and migrated
+# to the clock plus at most two sensors.
+
+config_version = 1
 
 [display]
 # DRM connector of the Titan. Empty = EDID autodetection (iCUE LINK).
@@ -13,37 +20,32 @@ rotation = 0
 # Only `overview` is currently supported.
 preset = "overview"
 
-[clock]
-# `24h` or `12h`.
-format = "24h"
+# Slot 0: digital clock. `options.format` is `24h` or `12h`.
+[[widgets]]
+slot = 0
+kind = "digital_clock"
+options = { format = "24h" }
 
-# CPU card (hwmon sensor).
-[[metrics]]
+# Slot 1: CPU card (hwmon sensor).
+[[widgets]]
+slot = 1
+kind = "temperature"
+
+[[widgets.sensors]]
 id = "cpu"
 kind = "hwmon"
 chip = "coretemp"
 label = "Package id 0"
 title = "CPU"
 
-# NVIDIA GPU card (NVML, with nvidia-smi fallback).
-[[metrics]]
+# Slot 2: NVIDIA GPU card (NVML, with nvidia-smi fallback). Leave a slot
+# blank with `kind = "empty"`. `device` tells apart sensors with the same
+# chip, for example NVMe drives.
+[[widgets]]
+slot = 2
+kind = "temperature"
+
+[[widgets.sensors]]
 id = "gpu"
 kind = "nvidia"
 title = "GPU"
-
-# NVMe card. Use `device` to tell apart drives with the same chip.
-[[metrics]]
-id = "nvme1"
-kind = "hwmon"
-chip = "nvme"
-device = "02:00.0"
-label = "Composite"
-title = "NVMe 1"
-
-[[metrics]]
-id = "nvme2"
-kind = "hwmon"
-chip = "nvme"
-device = "04:00.0"
-label = "Composite"
-title = "NVMe 2"

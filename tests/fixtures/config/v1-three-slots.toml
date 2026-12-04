@@ -1,0 +1,35 @@
+# Expected schema version 1 equivalent of `legacy-metrics.toml`.
+# Slots are declared out of order on purpose: parsing normalizes them.
+
+config_version = 1
+
+[display]
+connector = "DP-3"
+mode = "fullscreen"
+rotation = 90
+preset = "overview"
+
+[[widgets]]
+slot = 2
+kind = "temperature"
+
+[[widgets.sensors]]
+id = "gpu"
+kind = "nvidia"
+title = "GPU"
+
+[[widgets]]
+slot = 0
+kind = "digital_clock"
+options = { format = "12h" }
+
+[[widgets]]
+slot = 1
+kind = "temperature"
+
+[[widgets.sensors]]
+id = "cpu"
+kind = "hwmon"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"

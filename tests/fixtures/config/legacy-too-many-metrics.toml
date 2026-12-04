@@ -1,0 +1,27 @@
+# Legacy configuration fixture that cannot migrate: the clock occupies slot 0
+# and only two sensor slots remain.
+
+[display]
+connector = "DP-3"
+
+[clock]
+format = "24h"
+
+[[metrics]]
+id = "cpu"
+kind = "hwmon"
+chip = "coretemp"
+label = "Package id 0"
+title = "CPU"
+
+[[metrics]]
+id = "gpu"
+kind = "nvidia"
+title = "GPU"
+
+[[metrics]]
+id = "nvme1"
+kind = "hwmon"
+chip = "nvme"
+label = "Composite"
+title = "NVMe 1"
