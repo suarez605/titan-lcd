@@ -57,11 +57,12 @@ release_assets() {
 }
 
 find_release_with_retry() {
-  local attempt
-  for attempt in 1 2 3 4 5; do
+  local attempt=0
+  while [ "$attempt" -lt 5 ]; do
     if release_exists; then
       return 0
     fi
+    attempt=$((attempt + 1))
     sleep 2
   done
   return 1
