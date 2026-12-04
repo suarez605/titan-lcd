@@ -370,6 +370,9 @@ mod tests {
 
     #[test]
     fn deliberate_ci_failure_temporary() {
-        assert_eq!(1, 2, "deliberate failure to verify CI blocks broken changes");
+        assert_eq!(
+            1, 2,
+            "deliberate failure to verify CI blocks broken changes"
+        );
     }
 }
