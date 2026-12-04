@@ -71,7 +71,13 @@ Description: Widget panel for the Corsair Titan LCD
  Titan II RX LCD screen on Linux.
 EOF
 
-DEB_FILE="$OUTPUT_DIR/${PKG_NAME}_${DEB_VERSION}_${ARCH}.deb"
+# GitHub release asset names cannot contain `~`, so the package filename
+# replaces it with `-`. The Debian `Version` field keeps the `~` so apt orders
+# development builds before the final release
+# (0.1.0~dev.1-1 < 0.1.0~dev.2-1 < 0.1.0-1).
+FILE_VERSION="${DEB_VERSION//\~/-}"
+
+DEB_FILE="$OUTPUT_DIR/${PKG_NAME}_${FILE_VERSION}_${ARCH}.deb"
 dpkg-deb --build --root-owner-group "$PKG_ROOT" "$DEB_FILE"
 
 dpkg-deb --info "$DEB_FILE"
@@ -79,7 +85,7 @@ dpkg-deb --contents "$DEB_FILE"
 
 (
   cd "$OUTPUT_DIR"
-  sha256sum "${PKG_NAME}_${DEB_VERSION}_${ARCH}.deb" > SHA256SUMS
+  sha256sum "${PKG_NAME}_${FILE_VERSION}_${ARCH}.deb" > SHA256SUMS
   sha256sum -c SHA256SUMS
 )
 

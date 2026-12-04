@@ -46,6 +46,12 @@ Replace `<tag>` and `<version>` with the release you want, for example tag
 `v0.1.0` and version `0.1.0-1`. Builds tagged `vX.Y.Z-dev.N` are development
 prereleases; they are kept as draft releases and are not marked as Latest.
 
+Development package filenames use `-` where the Debian version uses `~`
+(GitHub release asset names cannot contain `~`), so
+`titan-lcd_0.1.0-dev.1-1_amd64.deb` installs Debian version `0.1.0~dev.1-1`.
+The `~` in the version is what keeps `apt` upgrading a development build to
+the final release.
+
 ## Usage
 
 ```bash
